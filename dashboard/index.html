@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Bridge — Dashboard</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%230a0a0f%22%2F%3E%3Cpath%20d%3D%22M6%2021c3-12%2017-12%2020%200M5%2021h22M11%2021v-6M16%2021v-8M21%2021v-6%22%20fill%3D%22none%22%20stroke%3D%22%236366f1%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+<style>
+  :root {
+    --bg: #0a0a0f; --surface: #12121a; --surface2: #181824; --border: #1e1e2e; --border2: #2c2c42;
+    --text: #e0e0e8; --text-dim: #8888a0; --text-mid: #b4b4c6; --accent: #6366f1; --accent-hi: #8b8ef8;
+    --accent-glow: rgba(99, 102, 241, 0.15); --green: #22c55e; --yellow: #eab308; --red: #ef4444; --orange: #f97316;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', ui-monospace, Menlo, monospace; background: var(--bg); color: var(--text); height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn { background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; padding: 6px 12px; font-size: 12px; white-space: nowrap; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .link { background: none; border: none; color: var(--accent-hi); font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+  .header { padding: 12px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
+  .header h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.5px; white-space: nowrap; }
+  .header h1 span { color: var(--accent); }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); border: 1px solid var(--border2); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .live.on { color: var(--green); border-color: rgba(34,197,94,.35); }
+  .live.off { color: var(--red); border-color: rgba(239,68,68,.4); }
+  .stats { display: flex; gap: 20px; font-size: 13px; color: var(--text-dim); margin-left: auto; white-space: nowrap; }
+  .stats .stat-val { color: var(--text); font-weight: 600; }
+  .menu-btn { display: none; }
+
+  .grid { display: grid; grid-template-columns: 230px minmax(0,1fr) 340px; flex: 1; min-height: 0; }
+  .sidebar { border-right: 1px solid var(--border); padding: 16px; overflow-y: auto; }
+  .detail-panel { border-left: 1px solid var(--border); padding: 16px; overflow-y: auto; }
+  .drawer-head { display: none; }
+  h3.sec { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); margin: 0 0 10px; }
+  h3.sec.sec-gap { margin-top: 22px; }
+  .nav-item { width: 100%; text-align: left; background: none; border: none; padding: 8px 10px; border-radius: 6px; margin-bottom: 3px; font-size: 13px; display: flex; align-items: center; gap: 9px; }
+  .nav-item:hover, .nav-item.active { background: var(--accent-glow); }
+  .nav-item.active { color: #fff; }
+  .nav-main { min-width: 0; flex: 1; }
+  .nav-name { overflow-wrap: anywhere; }
+  .nav-sub { font-size: 11px; color: var(--text-dim); overflow-wrap: anywhere; }
+  .nav-count { font-size: 11px; color: var(--text-dim); }
+  .side-empty { font-size: 12px; color: var(--text-dim); padding: 4px 10px; line-height: 1.5; }
+  .status-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: #55556a; display: inline-block; }
+  .status-dot.online { background: var(--green); box-shadow: 0 0 6px rgba(34,197,94,.7); }
+  .status-dot.idle { background: var(--yellow); }
+  .status-dot.offline { background: transparent; border: 2px solid #6b6b82; }
+
+  .main { display: flex; flex-direction: column; min-height: 0; min-width: 0; position: relative; }
+  .toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 24px; border-bottom: 1px solid var(--border); font-size: 13px; flex-shrink: 0; flex-wrap: wrap; }
+  .toolbar .title { font-weight: 600; overflow-wrap: anywhere; }
+  .toolbar .count { color: var(--text-dim); font-size: 12px; margin-right: auto; }
+  .messages { flex: 1; min-height: 0; padding: 16px 24px; overflow-y: auto; overflow-anchor: none; }
+  #msg-list { display: flex; flex-direction: column; gap: 12px; }
+  .load-row { text-align: center; margin-bottom: 14px; font-size: 11px; color: var(--text-dim); }
+  .pill { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; border: none; border-radius: 999px; padding: 8px 16px; font-size: 12px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.6); z-index: 5; }
+  .empty { text-align: center; padding: 60px 20px; color: var(--text-dim); font-size: 13px; line-height: 1.7; }
+  .empty b { display: block; font-size: 20px; color: var(--text); margin-bottom: 8px; font-weight: 600; }
+
+  .msg { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; cursor: pointer; min-width: 0; transition: border-color .3s, box-shadow .3s; }
+  .msg:hover { border-color: var(--border2); }
+  .msg.unread { border-color: rgba(99,102,241,.6); border-left: 4px solid var(--accent); background: #15152a; }
+  .msg.flash { border-color: var(--yellow); box-shadow: 0 0 0 3px rgba(234,179,8,.35); }
+  .msg-header { display: flex; justify-content: space-between; align-items: center; gap: 6px 12px; margin-bottom: 6px; font-size: 12px; flex-wrap: wrap; }
+  .msg-route { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; }
+  .msg-from { font-weight: 600; color: var(--accent-hi); }
+  .msg-to { color: var(--text-mid); }
+  .msg-meta { color: var(--text-dim); font-size: 11px; }
+  .msg-subject { font-weight: 600; font-size: 13px; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .msg-body { font-size: 13px; color: var(--text-mid); }
+  .msg-body.clamped { max-height: 180px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; text-transform: uppercase; font-weight: 700; background: rgba(136,136,160,0.18); color: var(--text-dim); }
+  .tag.urgent { background: rgba(239,68,68,0.2); color: #f87171; }
+  .tag.normal { background: rgba(99,102,241,0.2); color: var(--accent-hi); }
+  .tag.new { background: var(--accent); color: #fff; }
+  .tag.hop { text-transform: none; font-weight: 500; }
+  .msg-foot { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 11px; color: var(--text-dim); margin-top: 8px; }
+  .msg-foot .open { margin-left: auto; }
+
+  .md { line-height: 1.6; overflow-wrap: anywhere; }
+  .md > * + * { margin-top: 8px; }
+  .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { color: var(--text); line-height: 1.35; margin-top: 14px; }
+  .md > :first-child { margin-top: 0; }
+  .md h1 { font-size: 17px; } .md h2 { font-size: 15px; } .md h3 { font-size: 14px; } .md h4, .md h5, .md h6 { font-size: 13px; }
+  .md strong { color: var(--text); }
+  .md ul, .md ol { padding-left: 22px; }
+  .md li + li { margin-top: 2px; }
+  .md code { background: #1d1d2c; border-radius: 3px; padding: 1px 4px; font-size: .95em; color: #c7c8ff; }
+  .md pre { background: #0c0c13; border: 1px solid var(--border2); border-radius: 6px; padding: 10px 12px; overflow-x: auto; white-space: pre; overflow-wrap: normal; }
+  .md pre code { background: none; padding: 0; color: var(--text-mid); }
+  .md blockquote { border-left: 3px solid var(--border2); padding-left: 10px; color: var(--text-dim); }
+  .md hr { border: none; border-top: 1px solid var(--border2); }
+  .md a { color: var(--accent-hi); }
+  .md .tbl { overflow-x: auto; }
+  .md table { border-collapse: collapse; font-size: 12px; }
+  .md th, .md td { border: 1px solid var(--border2); padding: 4px 8px; text-align: left; vertical-align: top; overflow-wrap: break-word; }
+  .md th { background: var(--surface2); color: var(--text); }
+  pre.raw { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; line-height: 1.6; }
+
+  .project-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .p-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .project-name { font-weight: 600; font-size: 13px; }
+  .project-meta { color: var(--text-dim); font-size: 11px; margin-top: 2px; }
+  .chip { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 10px; font-weight: 600; background: rgba(136,136,160,.18); color: var(--text-mid); white-space: nowrap; }
+  .chip.good { background: rgba(34,197,94,.16); color: #4ade80; }
+  .chip.mid { background: rgba(234,179,8,.15); color: #facc15; }
+  .chip.bad { background: rgba(239,68,68,.18); color: #f87171; }
+  .p-field { margin-top: 10px; }
+  .p-key { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--text-dim); }
+  .p-val { color: var(--text-mid); }
+  .p-clip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .p-list { padding-left: 16px; color: var(--text-mid); }
+  .p-kv { margin-top: 4px; }
+  .p-kv > .k { color: var(--text); font-weight: 600; }
+  .p-nest { border-left: 2px solid var(--border2); padding-left: 8px; margin: 2px 0 6px; }
+  .p-more { color: var(--text-dim); font-size: 11px; }
+  .p-toggle { margin-top: 10px; font-size: 11px; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .modal { background: var(--surface); border: 1px solid var(--border2); border-radius: 10px; width: min(860px, 100%); max-height: 100%; display: flex; flex-direction: column; }
+  .modal.narrow { width: min(560px, 100%); }
+  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .modal-head h2 { font-size: 15px; overflow-wrap: anywhere; }
+  .modal-body { padding: 16px 20px; overflow-y: auto; min-height: 0; }
+  .modal-foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 12px 20px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .facts dd { overflow-wrap: anywhere; }
+  .facts .wide { grid-column: 1 / -1; }
+  #d-body { font-size: 13px; color: var(--text-mid); }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-dim); min-width: 0; }
+  .form .full { grid-column: 1 / -1; }
+  .form input, .form select, .form textarea { background: var(--bg); border: 1px solid var(--border2); border-radius: 6px; padding: 8px 10px; font-size: 13px; color: var(--text); width: 100%; }
+  .form textarea { min-height: 150px; resize: vertical; }
+  .hint { font-size: 11px; color: var(--text-dim); }
+  .err { color: #f87171; font-size: 12px; margin-right: auto; }
+  .toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; padding: 8px 14px; font-size: 12px; z-index: 80; max-width: 90vw; }
+  .scrim { display: none; }
+
+  @media (max-width: 1100px) {
+    .grid { grid-template-columns: 200px minmax(0,1fr) 290px; }
+    .stats { gap: 12px; font-size: 12px; }
+    .header { gap: 12px; padding: 12px 16px; }
+  }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: minmax(0,1fr); }
+    .menu-btn { display: inline-block; }
+    .header { flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; }
+    .header h1 { font-size: 16px; }
+    #send-btn { margin-left: auto; }
+    .stats { order: 5; width: 100%; margin: 0; justify-content: space-between; gap: 6px; font-size: 11px; }
+    .sidebar, .detail-panel { position: fixed; top: 0; bottom: 0; width: min(340px, 88vw); background: var(--bg); z-index: 40; transition: transform .2s, visibility .2s; visibility: hidden; }
+    .sidebar { left: 0; transform: translateX(-100%); }
+    .detail-panel { right: 0; transform: translateX(100%); }
+    body.show-left .sidebar, body.show-right .detail-panel { transform: none; visibility: visible; }
+    body.show-left .scrim, body.show-right .scrim { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 30; }
+    .drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 13px; font-weight: 600; }
+    .toolbar { padding: 8px 12px; }
+    .messages { padding: 12px; }
+    .msg { padding: 10px 12px; }
+  }
+  @media (max-width: 560px) {
+    .overlay { padding: 0; }
+    .modal { height: 100%; border-radius: 0; border: none; }
+    .modal-body { flex: 1; }
+    .form { grid-template-columns: 1fr; }
+    .form input, .form select, .form textarea { font-size: 16px; }
+    .live { padding: 3px 7px; }
+  }
+</style>
+</head>
+<body>
+<header class="header">
+  <button class="btn menu-btn" id="menu-left" aria-label="Open models and channels">☰</button>
+  <h1><span>agent</span>-bridge</h1>
+  <span class="live" id="connection-status" role="status">Connecting</span>
+  <div class="stats">
+    <div><span class="stat-val" id="stat-agents">-</span> models</div>
+    <div><span class="stat-val" id="stat-messages">-</span> messages</div>
+    <div><span class="stat-val" id="stat-unread">-</span> unread</div>
+    <div><span class="stat-val" id="stat-channels">-</span> channels</div>
+  </div>
+  <button class="btn primary" id="send-btn">+ Send</button>
+</header>
+<div class="scrim" id="scrim"></div>
+<div class="grid">
+  <aside class="sidebar" id="sidebar">
+    <div class="drawer-head"><span>Filters</span><button class="btn" data-close>✕</button></div>
+    <div id="views-list"></div>
+    <h3 class="sec sec-gap">Models</h3>
+    <div id="agents-list"></div>
+    <h3 class="sec sec-gap">Channels</h3>
+    <div id="channels-list"></div>
+  </aside>
+  <main class="main">
+    <div class="toolbar">
+      <span class="title" id="view-title">All messages</span>
+      <span class="count" id="view-count"></span>
+      <button class="btn" id="clear-filter" hidden>Clear filter</button>
+      <button class="btn menu-btn" id="menu-right">Projects</button>
+    </div>
+    <div class="messages" id="messages-area">
+      <div class="load-row" id="load-row" hidden><button class="btn" id="load-older">Load older</button><span id="start-note" hidden>Start of conversation</span></div>
+      <div id="msg-list"></div>
+      <div class="empty" id="empty" hidden></div>
+    </div>
+    <button class="pill" id="new-pill" hidden></button>
+  </main>
+  <aside class="detail-panel" id="projects-panel">
+    <div class="drawer-head"><span>Projects</span><button class="btn" data-close>✕</button></div>
+    <h3 class="sec">Projects</h3>
+    <div id="projects-list"></div>
+  </aside>
+</div>
+
+<div class="overlay" id="detail" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="d-title">
+    <div class="modal-head"><h2 id="d-title"></h2><button class="btn" data-dismiss aria-label="Close">✕</button></div>
+    <div class="modal-body"><dl class="facts" id="d-facts"></dl><div id="d-body"></div></div>
+    <div class="modal-foot"><button class="btn" id="d-raw">Show raw</button><button class="btn primary" id="d-reply">Reply</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="compose" hidden>
+  <form class="modal narrow" id="send-form" role="dialog" aria-modal="true" aria-labelledby="c-title">
+    <div class="modal-head"><h2 id="c-title">Send a message</h2><button type="button" class="btn" data-dismiss aria-label="Close">✕</button></div>
+    <div class="modal-body form">
+      <label>From<input name="from" value="human" required maxlength="100"></label>
+      <label>Send to<select name="mode"><option value="agent">Model (direct)</option><option value="channel">Channel</option></select></label>
+      <label class="full" id="f-channel-wrap" hidden>Channel<input name="channel" list="dl-channels" maxlength="100" placeholder="Pick or type a channel name"></label>
+      <label class="full"><span id="f-to-label">To</span><select name="to" id="sel-agents"><option value="">— select a model —</option></select></label>
+      <datalist id="dl-channels"></datalist>
+      <label class="full">Subject<input name="subject" required maxlength="1000"></label>
+      <label class="full">Message<textarea name="body" required></textarea></label>
+      <label>Priority<select name="priority"><option value="normal">normal</option><option value="urgent">urgent</option><option value="info">info (no wake)</option></select></label>
+      <label>Reply to #<input name="reply_to" type="number" min="1" step="1" placeholder="optional"></label>
+      <label class="full" id="f-token-wrap" hidden>API token<input name="token" type="password" autocomplete="off"></label>
+      <div class="hint full">Normal and urgent messages wake the recipient if a wake is configured.</div>
+    </div>
+    <div class="modal-foot"><span class="err" id="send-err" role="alert"></span><button type="button" class="btn" data-dismiss>Cancel</button><button class="btn primary" id="send-submit">Send</button></div>
+  </form>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const PAGE = 50;
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const area = $('messages-area'), list = $('msg-list');
+const S = { filter: { type: 'all' }, msgs: [], hasMore: false, total: 0, gen: 0, loadingOlder: false, unseen: 0, maxId: 0, agents: [], channels: [], projects: [], projSig: '', open: new Set(), detail: null, raw: false, token: '' };
+
+function esc(s) {
+  if (s === null || s === undefined) return '';
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function parseTs(s) {
+  if (!s) return null;
+  let t = String(s).replace(' ', 'T');
+  if (!/(Z|[+-]\d\d:?\d\d)$/i.test(t)) t += 'Z';
+  const d = new Date(t);
+  return isNaN(d) ? null : d;
+}
+function timeAgo(s) {
+  const d = parseTs(s); if (!d) return '';
+  const n = Math.max(0, Math.floor((Date.now() - d) / 1000));
+  if (n < 60) return n + 's ago';
+  if (n < 3600) return Math.floor(n / 60) + 'm ago';
+  if (n < 86400) return Math.floor(n / 3600) + 'h ago';
+  return Math.floor(n / 86400) + 'd ago';
+}
+const fmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
+function exact(s) { const d = parseTs(s); return d ? fmt.format(d) : String(s || ''); }
+function timeTag(s) { return '<time title="' + esc(exact(s)) + '" data-ts="' + esc(s) + '">' + esc(timeAgo(s)) + '</time>'; }
+function presence(s) {
+  const d = parseTs(s); if (!d) return 'offline';
+  const age = Date.now() - d;
+  return age <= 600000 ? 'online' : age <= 86400000 ? 'idle' : 'offline';
+}
+function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 3500); }
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) { const err = new Error((data && data.error) || ('HTTP ' + r.status)); err.status = r.status; throw err; }
+  return { data, more: r.headers.get('X-Has-More') === '1', total: Number(r.headers.get('X-Total-Count') || 0) };
+}
+
+/* ---------- Markdown: everything is escaped before any markup is added ---------- */
+function inline(src) {
+  const keep = [];
+  const hold = (h) => '\u0000' + (keep.push(h) - 1) + '\u0000';
+  let s = esc(src);
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => hold('<code>' + c + '</code>'));
+  const link = (u, t) => hold('<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + t + '</a>');
+  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => link(u, t));
+  s = s.replace(/https?:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<])+/g, (u) => {
+    const m = u.match(/[.,;:!?)*\]]+$/); const tail = m ? m[0] : '';
+    const url = tail ? u.slice(0, -tail.length) : u;
+    return link(url, url) + tail;
+  });
+  s = s.replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[\s(])__(?=\S)([^\n]*?\S)__(?=$|[\s).,:;!?])/g, '$1<strong>$2</strong>');
+  s = s.replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*]|[^\s*])\*(?![*\w])/g, '$1<em>$2</em>');
+  s = s.replace(/~~(?=\S)([^\n]*?\S)~~/g, '<del>$1</del>');
+  for (let i = 0; i < 3 && s.indexOf('\u0000') >= 0; i++) s = s.replace(/\u0000(\d+)\u0000/g, (_, n) => keep[n] || '');
+  return s;
+}
+const FENCE = /^\s*(```+|~~~+)/;
+const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+const HEAD = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+const HR = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+function cells(l) { return l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim()); }
+function isTable(L, i) { return i + 1 < L.length && L[i].includes('|') && L[i + 1].includes('|') && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(L[i + 1]); }
+function startsBlock(L, i) { const l = L[i]; return FENCE.test(l) || HEAD.test(l) || HR.test(l) || ITEM.test(l) || /^\s*>/.test(l) || isTable(L, i); }
+
+function markdown(text, depth) {
+  depth = depth || 0;
+  const L = String(text == null ? '' : text).replace(/\u0000/g, '').replace(/\r\n?/g, '\n').split('\n');
+  let out = '', i = 0;
+  while (i < L.length) {
+    const l = L[i]; let m;
+    if (!l.trim()) { i++; continue; }
+    if ((m = l.match(FENCE))) {
+      const f = m[1], buf = []; i++;
+      while (i < L.length && !L[i].trim().startsWith(f)) buf.push(L[i++]);
+      i++;
+      out += '<pre><code>' + esc(buf.join('\n')) + '</code></pre>'; continue;
+    }
+    if ((m = l.match(HEAD))) { const n = m[1].length; out += '<h' + n + '>' + inline(m[2]) + '</h' + n + '>'; i++; continue; }
+    if (HR.test(l)) { out += '<hr>'; i++; continue; }
+    if (isTable(L, i)) {
+      const h = cells(l); i += 2; let rows = '';
+      while (i < L.length && L[i].trim() && L[i].includes('|')) rows += '<tr>' + cells(L[i++]).map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>';
+      out += '<div class="tbl"><table><thead><tr>' + h.map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'; continue;
+    }
+    if (/^\s*>/.test(l)) {
+      const buf = [];
+      while (i < L.length && /^\s*>/.test(L[i])) buf.push(L[i++].replace(/^\s*>\s?/, ''));
+      out += '<blockquote>' + (depth < 5 ? markdown(buf.join('\n'), depth + 1) : esc(buf.join('\n'))) + '</blockquote>'; continue;
+    }
+    if (ITEM.test(l)) {
+      const stack = [];
+      const close = () => { out += '</li></' + stack.pop().tag + '>'; };
+      while (i < L.length) {
+        const cur = L[i];
+        if ((m = cur.match(ITEM)) && !HR.test(cur)) {
+          const ind = m[1].replace(/\t/g, '    ').length, ord = /\d/.test(m[2]), tag = ord ? 'ol' : 'ul';
+          while (stack.length > 1 && ind < stack[stack.length - 1].ind) close();
+          let top = stack[stack.length - 1];
+          if (top && ind <= top.ind && top.tag !== tag) { if (stack.length === 1) break; close(); top = stack[stack.length - 1]; }
+          if (!top || (ind >= top.ind + 2 && stack.length < 8)) {
+            const start = ord ? parseInt(m[2], 10) : 1;
+            out += '<' + tag + (start !== 1 ? ' start="' + start + '"' : '') + '><li>';
+            stack.push({ ind, tag });
+          } else out += '</li><li>';
+          out += inline(m[3]); i++;
+        } else if (cur.trim() && /^\s{2,}/.test(cur) && !startsBlock(L, i)) { out += '<br>' + inline(cur.trim()); i++; }
+        else if (!cur.trim() && i + 1 < L.length && ITEM.test(L[i + 1]) && !HR.test(L[i + 1])) i++;
+        else break;
+      }
+      while (stack.length) close();
+      continue;
+    }
+    const buf = [inline(l)]; i++;
+    while (i < L.length && L[i].trim() && !startsBlock(L, i)) buf.push(inline(L[i++]));
+    out += '<p>' + buf.join('<br>') + '</p>';
+  }
+  return out;
+}
+
+/* ---------- Messages ---------- */
+function msgUrl(extra) {
+  const q = new URLSearchParams(Object.assign({ limit: PAGE }, extra || {}));
+  const f = S.filter;
+  if (f.type === 'agent') q.set('agent', f.name);
+  if (f.type === 'channel') q.set('channel', f.name);
+  if (f.type === 'unread') q.set('unread', '1');
+  return '/api/messages?' + q.toString();
+}
+const realTo = (m) => m.to_agent && m.to_agent !== '*' ? m.to_agent : '';
+function dest(m) {
+  if (m.channel) return '→ #' + m.channel + (realTo(m) ? ' (@' + m.to_agent + ')' : '');
+  return m.to_agent ? '→ ' + m.to_agent : '';
+}
+function prioTag(p) { p = p || 'normal'; return '<span class="tag ' + (['urgent', 'normal', 'info'].includes(p) ? p : '') + '">' + esc(p) + '</span>'; }
+function replyLink(id) { return '<button class="link" data-jump="' + Number(id) + '">↩ reply to #' + Number(id) + '</button>'; }
+
+function card(m) {
+  const el = document.createElement('article');
+  el.className = 'msg' + (m.unread ? ' unread' : '');
+  el.dataset.id = m.id; el.tabIndex = 0;
+  el.innerHTML = '<div class="msg-header"><div class="msg-route"><span class="msg-from">' + esc(m.from_agent) + '</span><span class="msg-to">' + esc(dest(m)) + '</span>' +
+    prioTag(m.priority) + (m.unread ? '<span class="tag new">unread</span>' : '') + '<span class="tag hop" title="Wake hop count">hop ' + esc(m.hop || 0) + '</span></div>' +
+    '<span class="msg-meta">' + timeTag(m.created_at) + ' · #' + esc(m.id) + '</span></div>' +
+    '<div class="msg-subject">' + esc(m.subject) + '</div><div class="msg-body md clamped">' + markdown(m.body) + '</div>' +
+    '<div class="msg-foot">' + (m.reply_to ? replyLink(m.reply_to) : '') + '<button class="link expand" data-expand hidden>Show more</button><button class="link open" data-open>Open</button></div>';
+  return el;
+}
+function fit(nodes) {
+  for (const el of nodes) {
+    const b = el.querySelector('.msg-body');
+    if (b.scrollHeight > 200) el.querySelector('.expand').hidden = false; else b.classList.remove('clamped');
+  }
+}
+function frag(arr) { const f = document.createDocumentFragment(); const nodes = arr.map(card); nodes.forEach(n => f.appendChild(n)); return { f, nodes }; }
+const atBottom = () => area.scrollHeight - area.scrollTop - area.clientHeight < 60;
+function toBottom() { area.scrollTop = area.scrollHeight; setUnseen(0); }
+function setUnseen(n) { S.unseen = n; const p = $('new-pill'); p.hidden = !n; p.textContent = '↓ ' + n + ' new message' + (n === 1 ? '' : 's'); }
+function filterLabel() {
+  const f = S.filter;
+  return f.type === 'agent' ? f.name : f.type === 'channel' ? '#' + f.name : f.type === 'unread' ? 'Unread' : 'All messages';
+}
+function chrome() {
+  $('view-title').textContent = filterLabel();
+  $('view-count').textContent = S.msgs.length ? S.msgs.length + ' of ' + S.total : '';
+  $('clear-filter').hidden = S.filter.type === 'all';
+  $('load-row').hidden = !S.msgs.length;
+  $('load-older').hidden = !S.hasMore;
+  $('start-note').hidden = S.hasMore;
+  const e = $('empty'); e.hidden = !!S.msgs.length;
+  if (!S.msgs.length) e.innerHTML = S.filter.type === 'all'
+    ? '<b>No messages yet</b>Use + Send, or ask an MCP client to register on the agent bridge and send a test message.'
+    : '<b>No messages</b>' + (S.filter.type === 'unread' ? 'Everything has been read.' : 'Nothing here for ' + esc(filterLabel()) + ' yet.');
+}
+
+async function loadFirst() {
+  const gen = ++S.gen; S.loadingOlder = false; $('load-older').disabled = false;
+  const r = await api(msgUrl());
+  if (gen !== S.gen) return;
+  S.msgs = r.data.slice().reverse(); S.hasMore = r.more; S.total = r.total;
+  S.maxId = S.msgs.reduce((a, m) => Math.max(a, m.id), 0);
+  const { f, nodes } = frag(S.msgs);
+  list.replaceChildren(f); chrome(); fit(nodes); toBottom();
+}
+
+async function loadOlder(limit) {
+  if (!S.hasMore || S.loadingOlder || !S.msgs.length) return false;
+  const gen = S.gen; S.loadingOlder = true; $('load-older').disabled = true;
+  try {
+    const r = await api(msgUrl({ before_id: S.msgs[0].id, limit: limit || PAGE }));
+    if (gen !== S.gen) return false;
+    const older = r.data.slice().reverse();
+    const anchor = list.firstElementChild, before = anchor.getBoundingClientRect().top;
+    S.msgs = older.concat(S.msgs); S.hasMore = r.more; S.total = r.total;
+    const { f, nodes } = frag(older);
+    list.prepend(f); chrome(); fit(nodes);
+    area.scrollTop += anchor.getBoundingClientRect().top - before;
+    return older.length > 0;
+  } finally { if (gen === S.gen) { S.loadingOlder = false; $('load-older').disabled = false; } }
+}
+
+async function syncNew() {
+  const gen = S.gen;
+  if (!S.msgs.length) return loadFirst();
+  // One request covers new messages plus read-state changes on recent ones.
+  const fresh = await api(msgUrl({ after_id: S.maxId, limit: 500 }));
+  const recent = S.filter.type === 'unread' ? null : await api(msgUrl({ limit: 100 }));
+  if (gen !== S.gen) return;
+  const stick = atBottom();
+  const anchor = stick ? null : [...list.children].find(c => c.getBoundingClientRect().bottom > area.getBoundingClientRect().top);
+  const before = anchor && anchor.getBoundingClientRect().top;
+  if (fresh.more) return loadFirst();
+  if (recent) for (const m of recent.data) {
+    const el = list.querySelector('[data-id="' + m.id + '"]');
+    if (!el) continue;
+    const cur = S.msgs.find(x => x.id === m.id); if (cur) { cur.unread = m.unread; cur.read = m.read; cur.read_by = m.read_by; }
+    if (el.classList.contains('unread') !== m.unread) {
+      el.classList.toggle('unread', m.unread);
+      const t = el.querySelector('.tag.new');
+      if (t) t.remove(); else el.querySelector('.tag').insertAdjacentHTML('afterend', '<span class="tag new">unread</span>');
+    }
+  }
+  const add = fresh.data.slice().reverse();
+  S.total = fresh.total;
+  if (add.length) {
+    S.msgs = S.msgs.concat(add);
+    S.maxId = add.reduce((a, m) => Math.max(a, m.id), S.maxId);
+    const { f, nodes } = frag(add); list.append(f); fit(nodes);
+  }
+  chrome();
+  if (stick) { if (add.length) toBottom(); }
+  else { if (anchor) area.scrollTop += anchor.getBoundingClientRect().top - before; if (add.length) setUnseen(S.unseen + add.length); }
+}
+
+function matches(m) {
+  const f = S.filter;
+  if (f.type === 'agent') return m.from_agent === f.name || m.to_agent === f.name;
+  if (f.type === 'channel') return m.channel === f.name;
+  if (f.type === 'unread') return m.unread;
+  return true;
+}
+async function jumpTo(id) {
+  closeModal('detail');
+  let el = list.querySelector('[data-id="' + id + '"]');
+  if (!el) {
+    let target;
+    try { target = (await api('/api/messages/' + encodeURIComponent(id))).data; } catch (e) { return toast(e.message); }
+    if (!matches(target)) await setFilter({ type: 'all' });
+    el = list.querySelector('[data-id="' + id + '"]');
+    while (!el && S.hasMore) {
+      if (S.loadingOlder) { await new Promise(r => setTimeout(r, 100)); }
+      else if (!(await loadOlder(500))) break;
+      el = list.querySelector('[data-id="' + id + '"]');
+    }
+    if (!el) return openDetail(id);
+  }
+  const top = el.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop - Math.max(10, (area.clientHeight - el.offsetHeight) / 2);
+  area.scrollTop = top;
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2200);
+}
+
+/* ---------- Detail ---------- */
+let lastFocus = null;
+function openModal(id) { lastFocus = document.activeElement; $(id).hidden = false; }
+function closeModal(id) { if ($(id).hidden) return; $(id).hidden = true; if (id === 'detail') S.detail = null; if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); }
+function fact(k, v, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><dt class="p-key">' + k + '</dt><dd>' + v + '</dd></div>'; }
+function renderBody() {
+  const b = $('d-body');
+  b.className = S.raw ? '' : 'md';
+  b.innerHTML = S.raw ? '<pre class="raw">' + esc(S.detail.body) + '</pre>' : markdown(S.detail.body);
+  $('d-raw').textContent = S.raw ? 'Show formatted' : 'Show raw';
+}
+async function openDetail(id) {
+  let m;
+  try { m = (await api('/api/messages/' + encodeURIComponent(id))).data; } catch (e) { return toast(e.message); }
+  S.detail = m; S.raw = false;
+  $('d-title').textContent = '#' + m.id + ' · ' + m.subject;
+  $('d-facts').innerHTML = fact('From', esc(m.from_agent)) +
+    (realTo(m) ? fact('To', esc(m.to_agent)) : '') + (m.channel ? fact('Channel', '#' + esc(m.channel)) : '') +
+    fact('Priority', prioTag(m.priority)) + fact('Hop', esc(m.hop || 0)) +
+    fact('Status', (m.unread ? '<span class="tag new">unread</span>' : 'Read') + (m.read_by && m.read_by.length ? ' · seen by ' + esc(m.read_by.join(', ')) : '')) +
+    fact('Sent', '<span id="d-time">' + esc(exact(m.created_at)) + '</span> (' + esc(timeAgo(m.created_at)) + ')', true) +
+    (m.reply_to ? fact('Thread', replyLink(m.reply_to), true) : '') +
+    (m.replies && m.replies.length ? fact('Replies', m.replies.map(r => '<button class="link" data-jump="' + Number(r.id) + '">#' + Number(r.id) + ' ' + esc(r.from_agent) + '</button>').join(' · '), true) : '');
+  renderBody();
+  openModal('detail');
+  $('detail').querySelector('.modal-body').scrollTop = 0;
+  $('detail').querySelector('[data-dismiss]').focus();
+}
+
+/* ---------- Sidebar ---------- */
+function nav(type, name, cls, inner, title) {
+  const on = S.filter.type === type && (S.filter.name || '') === (name || '');
+  return '<button class="nav-item ' + cls + (on ? ' active' : '') + '" data-type="' + type + '" data-name="' + esc(name || '') + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + inner + '</button>';
+}
+function renderSide() {
+  const set = (id, h) => { const el = $(id); if (el._h !== h) { el.innerHTML = h; el._h = h; } };
+  set('views-list', nav('all', '', 'view-item', '<span class="nav-main">All messages</span>') + nav('unread', '', 'view-item', '<span class="nav-main">Unread only</span><span class="nav-count">' + esc($('stat-unread').textContent) + '</span>'));
+  set('agents-list', S.agents.map(a => {
+    const st = presence(a.last_seen);
+    return nav('agent', a.name, 'agent-item', '<span class="status-dot ' + st + '"></span><span class="nav-main"><div class="nav-name">' + esc(a.name) + '</div><div class="nav-sub">' + (a.role ? esc(a.role) + ' · ' : '') + st + ' · ' + esc(timeAgo(a.last_seen)) + '</div></span>', 'Last seen ' + exact(a.last_seen) + ' · ' + (a.sent || 0) + ' sent, ' + (a.received || 0) + ' received');
+  }).join('') || '<div class="side-empty">No models yet</div>');
+  set('channels-list', S.channels.map(c => nav('channel', c.name, 'channel-item', '<span class="nav-main"><div class="nav-name"># ' + esc(c.name) + '</div><div class="nav-sub">' + (c.members || []).length + ' member' + ((c.members || []).length === 1 ? '' : 's') + '</div></span><span class="nav-count">' + esc(c.message_count || 0) + '</span>', (c.members || []).join(', '))).join('') || '<div class="side-empty">No channels yet</div>');
+}
+
+/* ---------- Projects ---------- */
+const human = (k) => String(k).replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+function chip(v) {
+  const s = String(v);
+  const c = /block|fail|error|stuck/i.test(s) ? 'bad' : /not started|todo|pending|backlog/i.test(s) ? '' : /done|complete|live|shipped|ready|approved|active/i.test(s) ? 'good' : /progress|plan|review|scaffold|test|wip|draft/i.test(s) ? 'mid' : '';
+  return '<span class="chip ' + c + '">' + esc(s) + '</span>';
+}
+const isChip = (k, v) => /^(status|state|stage|phase)$/i.test(k) && typeof v === 'string' && v.length <= 24;
+function pval(v, k, full, d) {
+  if (v === null || v === undefined || v === '') return '<span class="p-more">—</span>';
+  if (isChip(k, v)) return chip(v);
+  if (typeof v !== 'object') return '<span class="p-val' + (full ? '' : ' p-clip') + '">' + inline(String(v).replace(/\u0000/g, '')) + '</span>';
+  if (d > 8) return '<span class="p-val">' + esc(JSON.stringify(v)) + '</span>';
+  const cap = (arr) => full ? arr : arr.slice(0, 3);
+  const more = (arr) => !full && arr.length > 3 ? '<div class="p-more">+' + (arr.length - 3) + ' more</div>' : '';
+  if (Array.isArray(v)) {
+    if (!v.length) return '<span class="p-more">none</span>';
+    return '<ul class="p-list">' + cap(v).map(x => '<li>' + pval(x, '', full, d + 1) + '</li>').join('') + '</ul>' + more(v);
+  }
+  const es = Object.entries(v);
+  if (!es.length) return '<span class="p-more">none</span>';
+  return cap(es).map(([kk, vv]) => {
+    if (isObj(vv)) {
+      if (!full) return '<div class="p-kv"><span class="k">' + esc(human(kk)) + '</span> ' + (isChip('status', vv.status) ? chip(vv.status) : '') + '</div>';
+      return '<div class="p-kv"><span class="k">' + esc(human(kk)) + '</span><div class="p-nest">' + pval(vv, kk, full, d + 1) + '</div></div>';
+    }
+    return '<div class="p-kv"><span class="k">' + esc(human(kk)) + ':</span> ' + pval(vv, /status/i.test(k) ? 'status' : kk, full, d + 1) + '</div>';
+  }).join('') + more(es);
+}
+function renderProjects() {
+  $('menu-right').textContent = 'Projects (' + S.projects.length + ')';
+  $('projects-list').innerHTML = S.projects.map(p => {
+    let data; try { data = JSON.parse(p.data); } catch (e) { data = p.data; }
+    const full = S.open.has(p.name);
+    let status = '', body = '';
+    if (isObj(data)) {
+      let es = Object.entries(data);
+      const sk = es.find(([k, v]) => isChip(k, v));
+      if (sk) { status = chip(sk[1]); es = es.filter(e => e !== sk); }
+      const shown = full ? es : es.slice(0, 4);
+      body = shown.map(([k, v]) => '<div class="p-field"><div class="p-key">' + esc(human(k)) + '</div>' + pval(v, k, full, 0) + '</div>').join('') +
+        (shown.length < es.length ? '<div class="p-more p-field">+' + (es.length - shown.length) + ' more fields</div>' : '');
+      if (!es.length && !sk) body = '<div class="p-more p-field">No details yet</div>';
+    } else body = '<div class="p-field">' + pval(data, '', full, 0) + '</div>';
+    return '<div class="project-card" data-project="' + esc(p.name) + '"><div class="p-top"><div class="project-name">' + esc(p.name) + '</div>' + status + '</div>' +
+      '<div class="project-meta">Updated ' + timeTag(p.updated_at) + (p.updated_by ? ' by ' + esc(p.updated_by) : '') + '</div>' + body +
+      '<button class="link p-toggle" data-toggle="' + esc(p.name) + '" aria-expanded="' + full + '">' + (full ? 'Show less' : 'Show all') + '</button></div>';
+  }).join('') || '<div class="side-empty">No projects yet</div>';
+}
+
+async function loadMeta() {
+  const [st, ag, ch, pr] = (await Promise.all(['/api/stats', '/api/agents', '/api/channels', '/api/projects'].map(u => api(u)))).map(r => r.data);
+  $('stat-agents').textContent = st.activeAgents; $('stat-messages').textContent = st.totalMessages;
+  $('stat-unread').textContent = st.unreadMessages; $('stat-channels').textContent = st.totalChannels;
+  S.agents = ag; S.channels = ch; S.projects = pr;
+  renderSide();
+  const sig = JSON.stringify(pr);
+  if (sig !== S.projSig) { S.projSig = sig; renderProjects(); }
+}
+function drawers(which) { document.body.classList.remove('show-left', 'show-right'); if (which) document.body.classList.add(which); }
+async function setFilter(f) {
+  S.filter = f; drawers(); renderSide(); setUnseen(0);
+  try { await loadFirst(); } catch (e) { toast('Could not load messages: ' + e.message); }
+}
+
+/* ---------- Compose ---------- */
+const form = $('send-form'), F = form.elements;
+function syncMode() {
+  const ch = F.mode.value === 'channel';
+  $('f-channel-wrap').hidden = !ch; F.channel.required = ch; F.to.required = !ch;
+  $('f-to-label').textContent = ch ? 'Also notify (optional)' : 'To';
+}
+function openCompose(reply) {
+  form.reset(); $('send-err').textContent = '';
+  const opts = (arr) => arr.map(x => '<option value="' + esc(x.name) + '"></option>').join('');
+  $('sel-agents').innerHTML = '<option value="">— select a model —</option>' + S.agents.map(x => '<option value="' + esc(x.name) + '">' + esc(x.name) + (x.role ? ' (' + esc(x.role) + ')' : '') + '</option>').join('');
+  $('dl-channels').innerHTML = opts(S.channels);
+  $('c-title').textContent = reply ? 'Reply to #' + reply.id : 'Send a message';
+  if (reply) {
+    F.reply_to.value = reply.id; F.subject.value = /^re:/i.test(reply.subject) ? reply.subject : 'Re: ' + reply.subject;
+    if (reply.channel) { F.mode.value = 'channel'; F.channel.value = reply.channel; }
+    if (reply.from_agent !== F.from.value) F.to.value = reply.from_agent; else if (!reply.channel) F.to.value = realTo(reply);
+  } else if (S.filter.type === 'agent') F.to.value = S.filter.name;
+  else if (S.filter.type === 'channel') { F.mode.value = 'channel'; F.channel.value = S.filter.name; }
+  syncMode(); openModal('compose');
+  (F.to.value || F.channel.value ? (reply ? F.body : F.subject) : (F.mode.value === 'channel' ? F.channel : F.to)).focus();
+}
+F.mode.addEventListener('change', syncMode);
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const ch = F.mode.value === 'channel';
+  const payload = { from: F.from.value.trim(), subject: F.subject.value.trim(), body: F.body.value, priority: F.priority.value };
+  if (F.to.value.trim()) payload.to = F.to.value.trim();
+  if (ch) payload.channel = F.channel.value.trim().replace(/^#/, '');
+  if (F.reply_to.value) payload.reply_to = Number(F.reply_to.value);
+  if (F.token.value) S.token = F.token.value;
+  const headers = { 'Content-Type': 'application/json' };
+  if (S.token) headers.Authorization = 'Bearer ' + S.token;
+  $('send-submit').disabled = true; $('send-err').textContent = '';
+  try {
+    const r = await api('/api/send', { method: 'POST', headers, body: JSON.stringify(payload) });
+    closeModal('compose'); toast('Sent #' + r.data.id);
+    if (!matches({ from_agent: payload.from, to_agent: payload.to, channel: payload.channel, unread: true })) await setFilter({ type: 'all' });
+    await refresh(); toBottom();
+  } catch (err) {
+    if (err.status === 401) $('f-token-wrap').hidden = false;
+    $('send-err').textContent = err.message;
+  } finally { $('send-submit').disabled = false; }
+});
+
+/* ---------- Events ---------- */
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const n = t.closest('.nav-item');
+  if (n) { const type = n.dataset.type, name = n.dataset.name; const same = S.filter.type === type && (S.filter.name || '') === name; return setFilter(same || type === 'all' ? { type: 'all' } : { type, name }); }
+  const j = t.closest('[data-jump]'); if (j) return jumpTo(Number(j.dataset.jump));
+  const tg = t.closest('[data-toggle]'); if (tg) { const k = tg.dataset.toggle; S.open.has(k) ? S.open.delete(k) : S.open.add(k); return renderProjects(); }
+  const x = t.closest('[data-expand]'); if (x) { const c = x.closest('.msg').querySelector('.msg-body').classList.toggle('clamped'); x.textContent = c ? 'Show more' : 'Show less'; return; }
+  const d = t.closest('[data-dismiss]'); if (d) return closeModal(d.closest('.overlay').id);
+  if (t.id === 'detail') return closeModal('detail');
+  if (t.closest('[data-close]') || t.id === 'scrim') return drawers();
+  if (t.closest('a')) return;
+  const c = t.closest('.msg');
+  if (c && (t.closest('[data-open]') || !String(window.getSelection()))) openDetail(Number(c.dataset.id));
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeModal('detail'); closeModal('compose'); drawers(); }
+  if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('msg')) openDetail(Number(e.target.dataset.id));
+});
+$('menu-left').onclick = () => drawers('show-left');
+$('menu-right').onclick = () => drawers('show-right');
+$('clear-filter').onclick = () => setFilter({ type: 'all' });
+$('load-older').onclick = () => loadOlder().catch(e => toast(e.message));
+$('new-pill').onclick = toBottom;
+$('send-btn').onclick = () => openCompose();
+$('d-raw').onclick = () => { S.raw = !S.raw; renderBody(); };
+$('d-reply').onclick = () => { const m = S.detail; closeModal('detail'); openCompose(m); };
+area.addEventListener('scroll', () => { if (S.unseen && atBottom()) setUnseen(0); }, { passive: true });
+
+// Coalesce bursts of refresh events.
+let running = null, again = false;
+function refresh() {
+  if (running) { again = true; return running; }
+  running = (async () => {
+    do {
+      again = false;
+      try { await Promise.all([loadMeta(), S.loaded ? syncNew() : loadFirst().then(() => S.loaded = true)]); }
+      catch (e) { toast('Could not refresh: ' + e.message); }
+    } while (again);
+  })().finally(() => running = null);
+  return running;
+}
+refresh();
+
+// Live updates via SSE — no polling
+function connect() {
+  const ev = new EventSource('/api/events'), el = $('connection-status');
+  ev.onmessage = (e) => { if (e.data === 'refresh' || (e.data === 'connected' && S.loaded)) refresh(); };
+  ev.onopen = () => { el.textContent = 'Live'; el.className = 'live on'; el.title = 'Updates on every message'; };
+  ev.onerror = () => {
+    el.textContent = 'Offline'; el.className = 'live off'; el.title = 'Disconnected, reconnecting';
+    if (ev.readyState === 2) setTimeout(connect, 3000);
+  };
+}
+connect();
+// Local clock only (no network): keeps relative times and presence dots current.
+setInterval(() => { document.querySelectorAll('time[data-ts]').forEach(t => t.textContent = timeAgo(t.dataset.ts)); if (S.loaded) renderSide(); }, 30000);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "agent-bridge-root",
+  "private": true,
+  "version": "2.7.0",
+  "scripts": {
+    "setup": "bash setup.sh",
+    "dashboard": "./bridge dashboard",
+    "test": "node --test test/bridge.test.mjs"
+  }
+}

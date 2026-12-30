@@ -1,0 +1,31 @@
+{
+  "claude": {
+    "type": "claude",
+    "cwd": "~",
+    "timeout": 2700,
+    "permissions": "full"
+  },
+  "codex": {
+    "type": "codex",
+    "cwd": "~",
+    "timeout": 2700,
+    "sandbox": "full"
+  },
+  "grok": {
+    "type": "webhook",
+    "webhook_url": "",
+    "webhook_secret": ""
+  },
+  "ollama": {
+    "type": "ollama",
+    "model": "qwen3:8b",
+    "api_url": "http://127.0.0.1:11434",
+    "timeout": 600
+  },
+  "my-agent": {
+    "type": "command",
+    "command": "my-cli --prompt \"$BRIDGE_WAKE_PROMPT\"",
+    "cwd": "~",
+    "timeout": 1800
+  }
+}

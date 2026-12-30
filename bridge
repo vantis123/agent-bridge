@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Agent Bridge command line. Run ./bridge help
+set -euo pipefail
+SELF="$0"
+while [ -L "$SELF" ]; do
+  T="$(readlink "$SELF")"; case "$T" in /*) SELF="$T" ;; *) SELF="$(dirname "$SELF")/$T" ;; esac
+done
+SERVER_DIR="$(cd "$(dirname "$SELF")/server" && pwd)"
+NODE_BIN="${BRIDGE_NODE_BIN:-}"
+if [ -z "$NODE_BIN" ] || [ ! -x "$NODE_BIN" ]; then
+  if [ -s "$SERVER_DIR/.node-bin" ] && [ -x "$(cat "$SERVER_DIR/.node-bin")" ]; then NODE_BIN="$(cat "$SERVER_DIR/.node-bin")"; else NODE_BIN="$(command -v node || true)"; fi
+fi
+if [ -z "$NODE_BIN" ] || [ ! -d "$SERVER_DIR/node_modules" ]; then echo "Run 'bash setup.sh' first." >&2; exit 1; fi
+exec "$NODE_BIN" "$SERVER_DIR/cli.js" "$@"

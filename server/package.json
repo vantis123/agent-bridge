@@ -1,0 +1,27 @@
+{
+  "name": "agent-bridge",
+  "version": "2.7.0",
+  "description": "MCP-native message bus for cross-model AI collaboration — any model that speaks MCP or HTTP can coordinate through one shared SQLite-backed server",
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dashboard": "node dashboard.js",
+    "test": "node --test ../test/bridge.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "better-sqlite3": "^13.2.0",
+    "zod": "^3.24.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vantis123/agent-bridge.git"
+  },
+  "homepage": "https://github.com/vantis123/agent-bridge",
+  "bugs": "https://github.com/vantis123/agent-bridge/issues",
+  "license": "MIT"
+}
